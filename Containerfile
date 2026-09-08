@@ -9,7 +9,7 @@ ARG SUPERGATEWAY_VERSION=3.4.3
 
 LABEL org.opencontainers.image.title="Thunderbird MCP" \
       org.opencontainers.image.description="Browser-based Thunderbird with the pinned Thunderbird MCP extension and HTTP bridge" \
-      org.opencontainers.image.source="https://github.com/TKasperczyk/thunderbird-mcp" \
+      org.opencontainers.image.source="https://github.com/safrano9999/thunderbird-mcp" \
       org.opencontainers.image.version="${THUNDERBIRD_MCP_VERSION}" \
       org.opencontainers.image.base.name="docker.io/jlesage/thunderbird:v26.08.1" \
       org.opencontainers.image.base.digest="sha256:7afa598a6d0c5934391383e60aa8cf9fbd8082a7d2decbf35136b202126222e9"

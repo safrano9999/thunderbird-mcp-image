@@ -1,7 +1,9 @@
-__pycache__/
-**/__pycache__/
-*.pyc
-.tag
-/safrano9999-openclaw/CONTAINER/
-/safrano9999-openclaw-testing/
-/kachelmann-mcp/
+.env
+config.conf
+container.conf
+thunderbird-mcp.env
+thunderbird-mcp_config.conf
+thunderbird-mcp_container.conf
+*.container
+docker-compose.yml
+thunderbird-mcp-compose.yml
