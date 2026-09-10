@@ -498,290 +498,78 @@ function discoverConnectionInfo(options = {}) {
   return { candidates, attempts };
 }
 
-// Max raw bytes for an attachment read from a path before base64 encoding.
-// Encoded size grows ~33%, so 18 MB raw → ~24 MB base64, staying under the
-// extension's 25 MB MAX_BASE64_SIZE limit.
-const MAX_ATTACHMENT_BYTES = 18 * 1024 * 1024;
-// Keep these message-wide limits in sync with extension/mcp_server/api.js.
-const MAX_TOTAL_ATTACHMENT_BYTES = 50 * 1024 * 1024;
+// This bridge serves agents in other containers, so attachments must carry bytes.
+const ATTACHMENT_TOOLS = new Set(['saveDraft', 'sendMail', 'replyToMessage', 'forwardMessage']);
+const MAX_BASE64_SIZE = 25 * 1024 * 1024; // Match the Thunderbird extension.
 const MAX_ATTACHMENTS_PER_MESSAGE = 20;
+const ATTACHMENT_INSTRUCTIONS =
+  'ATTACHMENTS: Use inline Base64 objects only: {"name":"document.pdf",' +
+  '"contentType":"application/pdf","base64":"<actual Base64 file bytes>"}. ' +
+  'Read the file using your file or execution tool and Base64-encode its exact bytes. ' +
+  'Never pass file paths (including /root/...), URLs, or data: URLs. ' +
+  'Thunderbird runs in a separate container and cannot read files from your container. ' +
+  'Do not invent or truncate Base64 data. Omit attachments when none are needed. ' +
+  'Limits: 20 attachments, 25 MiB of Base64 per attachment, 32 MiB for the complete JSON request.';
 
-// File paths that an MCP caller must never be allowed to attach to outbound
-// mail. Keep the pattern list and helper behavior identical to the extension so
-// neither transport can bypass the LLM-confused-deputy defense.
-// Keep in sync with extension/mcp_server/api.js isSensitiveFilePath.
-const SENSITIVE_ATTACHMENT_PATTERNS = [
-  // SSH / PGP / cloud / kube / docker credentials
-  /\/\.ssh(\/|$)/,
-  /\/\.gnupg(\/|$)/,
-  /\/\.aws(\/|$)/,
-  /\/\.azure(\/|$)/,
-  /\/\.config\/gcloud(\/|$)/,
-  /\/\.kube(\/|$)/,
-  /\/\.docker(\/|$)/,
-  /\/\.netrc$/,
-  /\/\.npmrc$/,
-  /\/\.pypirc$/,
-  // Common key / secret file extensions anywhere on disk
-  /\/id_(rsa|dsa|ecdsa|ed25519)(\.pub)?$/,
-  /\.pem$/,
-  /\.pfx$/,
-  /\.p12$/,
-  /\.kdbx$/,
-  /\.key$/,
-  /\.asc$/,
-  /\.gpg$/,
-  // Linux / macOS system directories
-  /^\/etc\//,
-  /^\/proc\//,
-  /^\/sys\//,
-  /^\/root\//,
-  /^\/var\/log\//,
-  /^\/var\/lib\/sudo\//,
-  // macOS keychain locations
-  /\/library\/keychains\//,
-  // Windows system directories
-  /^[a-z]:\/windows\//,
-  /^[a-z]:\/programdata\/microsoft\/(crypto|protect)\//,
-  /\/appdata\/(local|roaming)\/microsoft\/(credentials|crypto|protect|vault)(\/|$)/,
-  // Browser credential stores (Firefox / Chrome / Edge)
-  /\/(logins\.json|key3\.db|key4\.db|cookies(\.sqlite)?|login data)$/,
-  // Thunderbird's own profile (contains the user's entire mail store + prefs).
-  // Linux profile directories and profiles.ini live directly under
-  // ~/.thunderbird (or ~/.icedove), while macOS and Windows use the platform
-  // application-data directories below. Block each profile root in full.
-  /\/\.(?:thunderbird|icedove)(\/|$)/,
-  /\/library\/thunderbird(\/|$)/,
-  /\/appdata\/roaming\/thunderbird(\/|$)/,
-];
-
-function isSensitiveFilePath(attachmentPath) {
-  if (typeof attachmentPath !== 'string' || !attachmentPath) return false;
-  const normalized = attachmentPath.replace(/\\/g, '/').toLowerCase();
-  return SENSITIVE_ATTACHMENT_PATTERNS.some(re => re.test(normalized));
-}
-
-// Tools whose `attachments` array may contain string file paths that this
-// bridge resolves on the host filesystem before forwarding. Needed because the
-// Thunderbird snap (and other sandboxed installs) cannot see arbitrary host
-// paths like /data/... or the host's /tmp; passing those paths through to the
-// extension results in silent "failed to attach" warnings since file.exists()
-// returns false inside the sandbox. Reading on the bridge side and shipping
-// inline base64 sidesteps the sandbox entirely.
-const ATTACHMENT_TOOLS = new Set(['sendMail', 'replyToMessage', 'forwardMessage']);
-
-// Minimal MIME map covering common attachment types (documents, images,
-// archives, A/V). Falls back to application/octet-stream which Thunderbird
-// handles fine.
-const MIME_BY_EXT = {
-  pdf: 'application/pdf',
-  png: 'image/png',
-  jpg: 'image/jpeg',
-  jpeg: 'image/jpeg',
-  gif: 'image/gif',
-  webp: 'image/webp',
-  svg: 'image/svg+xml',
-  bmp: 'image/bmp',
-  tif: 'image/tiff',
-  tiff: 'image/tiff',
-  heic: 'image/heic',
-  txt: 'text/plain',
-  csv: 'text/csv',
-  html: 'text/html',
-  htm: 'text/html',
-  md: 'text/markdown',
-  json: 'application/json',
-  xml: 'application/xml',
-  yml: 'application/yaml',
-  yaml: 'application/yaml',
-  zip: 'application/zip',
-  tar: 'application/x-tar',
-  gz: 'application/gzip',
-  '7z': 'application/x-7z-compressed',
-  doc: 'application/msword',
-  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  xls: 'application/vnd.ms-excel',
-  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  ppt: 'application/vnd.ms-powerpoint',
-  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-  odt: 'application/vnd.oasis.opendocument.text',
-  ods: 'application/vnd.oasis.opendocument.spreadsheet',
-  odp: 'application/vnd.oasis.opendocument.presentation',
-  ics: 'text/calendar',
-  eml: 'message/rfc822',
-  mp3: 'audio/mpeg',
-  wav: 'audio/wav',
-  ogg: 'audio/ogg',
-  m4a: 'audio/mp4',
-  mp4: 'video/mp4',
-  webm: 'video/webm',
-  mov: 'video/quicktime'
+const ATTACHMENT_TITLES = {
+  saveDraft: 'Save email draft — Base64 attachments only',
+  sendMail: 'Send email — Base64 attachments only',
+  replyToMessage: 'Reply to email — Base64 attachments only',
+  forwardMessage: 'Forward email — Base64 attachments only',
 };
 
-function guessContentType(filePath) {
-  const ext = path.extname(filePath).toLowerCase().replace(/^\./, '');
-  return MIME_BY_EXT[ext] || 'application/octet-stream';
-}
-
-function attachmentError(action, filePath, error) {
-  if (error?.code === 'ENOENT') {
-    return new Error(`Attachment not found: ${filePath}`, { cause: error });
-  }
-  if (error?.code === 'EACCES' || error?.code === 'EPERM') {
-    return new Error(`Attachment unreadable (permission denied): ${filePath}`, { cause: error });
-  }
-  return new Error(`Attachment ${action} failed (${error?.code || 'unknown'}): ${filePath}`, { cause: error });
-}
-
-function validateAttachmentStat(filePath, stat) {
-  if (stat.isSymbolicLink()) {
-    throw new Error(`Attachment path is a symlink and is not allowed: ${filePath}`);
-  }
-  if (!stat.isFile()) {
-    throw new Error(`Attachment is not a regular file: ${filePath}`);
-  }
-  if (!Number.isSafeInteger(stat.size) || stat.size < 0) {
-    throw new Error(`Attachment has an invalid file size: ${filePath}`);
-  }
-  if (stat.size > MAX_ATTACHMENT_BYTES) {
-    throw new Error(
-      `Attachment too large: ${filePath} is ${stat.size} bytes ` +
-      `(limit ${MAX_ATTACHMENT_BYTES} bytes / ${MAX_ATTACHMENT_BYTES / 1024 / 1024} MB raw before base64)`
-    );
-  }
-}
-
-async function inspectAttachmentPath(filePath) {
-  // Check both the supplied path and its lexical normalization before any
-  // filesystem access. The latter catches paths such as /tmp/../etc/passwd.
-  if (isSensitiveFilePath(filePath) || isSensitiveFilePath(path.resolve(filePath))) {
-    throw new Error(`Sensitive attachment path blocked: ${filePath}`);
-  }
-
-  let stat;
-  try {
-    // lstat is deliberate: stat would follow the final symlink before policy
-    // could reject it.
-    stat = await fs.promises.lstat(filePath);
-  } catch (e) {
-    throw attachmentError('lstat', filePath, e);
-  }
-  validateAttachmentStat(filePath, stat);
-  return { filePath, stat };
-}
-
-function sameFile(left, right) {
-  return left.dev === right.dev && left.ino === right.ino;
-}
-
-async function readFileHandleExactly(handle, filePath, size) {
-  const buffer = Buffer.allocUnsafe(size);
-  let offset = 0;
-  while (offset < size) {
-    const { bytesRead } = await handle.read(buffer, offset, size - offset, offset);
-    if (bytesRead === 0) {
-      throw new Error(`Attachment changed while being read: ${filePath}`);
-    }
-    offset += bytesRead;
-  }
-
-  // Do not let a file that grew after fstat trigger an unbounded read.
-  const extra = Buffer.allocUnsafe(1);
-  const { bytesRead } = await handle.read(extra, 0, 1, size);
-  if (bytesRead !== 0) {
-    throw new Error(`Attachment changed while being read: ${filePath}`);
-  }
-
-  return buffer;
-}
-
-// Read a preflighted file path off the host filesystem and convert it to the
-// inline { name, contentType, base64 } shape the extension supports. Opening
-// with O_NOFOLLOW where available and comparing the opened file to the lstat
-// snapshot prevents a path swap from redirecting the read to a symlink/other
-// inode between policy validation and I/O.
-async function readAttachmentFromPath(fileInfo) {
-  const { filePath, stat: preflightStat } = fileInfo;
-  const freshInfo = await inspectAttachmentPath(filePath);
-  if (!sameFile(preflightStat, freshInfo.stat) || preflightStat.size !== freshInfo.stat.size) {
-    throw new Error(`Attachment changed after validation: ${filePath}`);
-  }
-
-  const noFollow = fs.constants.O_NOFOLLOW || 0;
-  let handle;
-  try {
-    handle = await fs.promises.open(filePath, fs.constants.O_RDONLY | noFollow);
-  } catch (e) {
-    if (e?.code === 'ELOOP') {
-      throw new Error(`Attachment path is a symlink and is not allowed: ${filePath}`, { cause: e });
-    }
-    throw attachmentError('open', filePath, e);
-  }
-
-  try {
-    let openedStat;
-    try {
-      openedStat = await handle.stat();
-    } catch (e) {
-      throw attachmentError('fstat', filePath, e);
-    }
-    validateAttachmentStat(filePath, openedStat);
-    if (!sameFile(freshInfo.stat, openedStat) || freshInfo.stat.size !== openedStat.size) {
-      throw new Error(`Attachment changed after validation: ${filePath}`);
-    }
-    const buffer = await readFileHandleExactly(handle, filePath, openedStat.size);
-    return {
-      name: path.basename(filePath),
-      contentType: guessContentType(filePath),
-      base64: buffer.toString('base64')
+function describeBase64Attachments(response) {
+  if (!Array.isArray(response?.result?.tools)) return response;
+  for (const tool of response.result.tools) {
+    if (!ATTACHMENT_TOOLS.has(tool.name)) continue;
+    tool.title = ATTACHMENT_TITLES[tool.name];
+    tool.description = ATTACHMENT_INSTRUCTIONS + '\n\n' + (tool.description || '');
+    tool.inputSchema.properties.attachments = {
+      type: 'array',
+      maxItems: MAX_ATTACHMENTS_PER_MESSAGE,
+      description: ATTACHMENT_INSTRUCTIONS,
+      items: {
+        type: 'object',
+        required: ['name', 'contentType', 'base64'],
+        additionalProperties: false,
+        properties: {
+          name: { type: 'string', minLength: 1, description: 'Filename only, e.g. document.pdf. Never a path.' },
+          contentType: { type: 'string', minLength: 1, description: 'MIME type, e.g. application/pdf.' },
+          base64: {
+            type: 'string', minLength: 1, maxLength: MAX_BASE64_SIZE,
+            contentEncoding: 'base64',
+            description: 'Standard Base64 encoding of the complete original file bytes. No data: prefix, whitespace, placeholders, or truncation.',
+          },
+        },
+      },
     };
-  } finally {
-    await handle.close();
   }
+  return response;
 }
 
-// Replace every string entry in `args.attachments` (= file path) with an
-// inline { name, contentType, base64 } object read off the host filesystem.
-// Inline objects pass through unchanged. All paths and message-wide limits are
-// preflighted before the first read, then files are read sequentially so a
-// caller cannot force many large buffers to be resident at once.
-async function inlineAttachmentPaths(args) {
-  if (!args || !Array.isArray(args.attachments)) return;
-
-  if (args.attachments.length > MAX_ATTACHMENTS_PER_MESSAGE) {
-    throw new Error(
-      `Attachment count ${args.attachments.length} exceeds the ` +
-      `${MAX_ATTACHMENTS_PER_MESSAGE} attachment limit`
-    );
+function validateBase64Attachments(args) {
+  if (!args || args.attachments === undefined) return;
+  if (!Array.isArray(args.attachments) || args.attachments.length > MAX_ATTACHMENTS_PER_MESSAGE) {
+    throw new Error('attachments must be an array with at most 20 inline Base64 objects.');
   }
-
-  const fileInfoByIndex = new Map();
-  let totalAttachmentBytes = 0;
-  for (let index = 0; index < args.attachments.length; index++) {
-    const entry = args.attachments[index];
-    if (typeof entry !== 'string') continue;
-
-    const fileInfo = await inspectAttachmentPath(entry);
-    if (fileInfo.stat.size > MAX_TOTAL_ATTACHMENT_BYTES - totalAttachmentBytes) {
-      throw new Error(
-        `Attachment aggregate too large at ${entry}: exceeds the ` +
-        `${MAX_TOTAL_ATTACHMENT_BYTES / 1024 / 1024} MB aggregate attachment limit`
-      );
+  for (const entry of args.attachments) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+      throw new Error('File paths are not supported. Read the file in your container and pass {name, contentType, base64} with its actual Base64-encoded bytes.');
     }
-    totalAttachmentBytes += fileInfo.stat.size;
-    fileInfoByIndex.set(index, fileInfo);
+    if (Object.keys(entry).some(key => !['name', 'contentType', 'base64'].includes(key)) ||
+        typeof entry.name !== 'string' || !entry.name.trim() ||
+        /[\/\\\x00-\x1f]/.test(entry.name) || ['.', '..'].includes(entry.name) ||
+        typeof entry.contentType !== 'string' || !entry.contentType.trim()) {
+      throw new Error('Each attachment must contain only name (filename, not a path), contentType (MIME type), and base64 (encoded file bytes).');
+    }
+    const encoded = entry.base64;
+    if (typeof encoded !== 'string' || !encoded.length || encoded.length > MAX_BASE64_SIZE) {
+      throw new Error('Attachment base64 must be non-empty and at most 25 MiB; the complete JSON request must fit within 32 MiB.');
+    }
+    if (encoded.length % 4 !== 0 || !/^[A-Za-z0-9+/]*={0,2}$/.test(encoded)) {
+      throw new Error('Invalid Base64 attachment. Encode the complete file bytes as standard Base64, without whitespace or a data: URL prefix.');
+    }
   }
-
-  const resolved = [];
-  for (let index = 0; index < args.attachments.length; index++) {
-    const entry = args.attachments[index];
-    resolved.push(
-      typeof entry === 'string'
-        ? await readAttachmentFromPath(fileInfoByIndex.get(index))
-        : entry
-    );
-  }
-  args.attachments = resolved;
 }
 
 /**
@@ -916,26 +704,16 @@ async function handleMessage(line) {
       return { jsonrpc: '2.0', id: message.id, result: { prompts: [] } };
   }
 
-  // For mail-sending tools, inline any attachments passed as file paths.
-  // The Thunderbird extension may run inside a sandboxed snap that cannot
-  // see /data/..., the host /tmp, or any path outside its confined view —
-  // letting paths through results in silent "failed to attach" warnings.
-  // Reading on the bridge side and shipping base64 sidesteps the sandbox.
-  if (message.method === 'tools/call'
-      && message.params
-      && ATTACHMENT_TOOLS.has(message.params.name)) {
+  if (message.method === 'tools/call' && ATTACHMENT_TOOLS.has(message.params?.name)) {
     try {
-      await inlineAttachmentPaths(message.params.arguments);
+      validateBase64Attachments(message.params.arguments);
     } catch (e) {
-      return {
-        jsonrpc: '2.0',
-        id: message.id,
-        error: { code: -32602, message: e.message }
-      };
+      return { jsonrpc: '2.0', id: message.id, error: { code: -32602, message: e.message } };
     }
   }
 
-  return forwardToThunderbird(message);
+  const response = await forwardToThunderbird(message);
+  return message.method === 'tools/list' ? describeBase64Attachments(response) : response;
 }
 
 function tryRequest(hostname, postData, port, token) {
@@ -1212,14 +990,13 @@ module.exports = {
   findSnapConnectionCandidates,
   formatDiscoveryAttempts,
   compactToolResultJsonText,
-  inlineAttachmentPaths,
-  isSensitiveFilePath,
+  describeBase64Attachments,
+  validateBase64Attachments,
   isValidAuthToken,
   readConnectionInfo,
   startBridge,
   attachmentLimits: {
-    MAX_ATTACHMENT_BYTES,
-    MAX_TOTAL_ATTACHMENT_BYTES,
+    MAX_BASE64_SIZE,
     MAX_ATTACHMENTS_PER_MESSAGE,
   },
 };

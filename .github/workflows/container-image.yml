@@ -95,7 +95,7 @@ jobs:
             test "$(node --version | cut -c1)" = v
             command -v supergateway >/dev/null
             printf "%s  %s\n" \
-              6b7fa61c0b590dd559a6e2ebfc863c811d90b790e419e08eadf8d8b69d1cd32c \
+              035398212df22cbfeb3c7b5639f05069af95f8626dcc5c786f0003ead9e35985 \
               /opt/thunderbird-mcp/mcp-bridge.cjs | sha256sum -c -
             printf "%s  %s\n" \
               8cbb6add24d24a7268d88224164ddd876979f51789c9df4756e3b20043486e6f \

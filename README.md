@@ -11,9 +11,19 @@ Endpoints:
 - MCP Streamable HTTP: `http://127.0.0.1:11121/mcp`
 - MCP health check: `http://127.0.0.1:11121/healthz`
 
-`/config` is the required persistent Thunderbird profile. `/exchange` is an
-optional host-visible directory for files attached to outgoing messages. The
-upstream extension saves decoded incoming attachments below
+`/config` is the required persistent Thunderbird profile. Outgoing attachments
+for `saveDraft`, `sendMail`, `replyToMessage`, and `forwardMessage` must be inline
+objects with `name`, `contentType`, and `base64`. Agents must read the original
+file and encode its bytes; local paths and URLs are rejected because the agent
+and Thunderbird have separate container filesystems. The tool descriptions and
+schemas expose this requirement in English.
+
+Supergateway accepts JSON request bodies up to 32 MiB, matching the Thunderbird
+extension. Each attachment may contain at most 25 MiB of encoded Base64, with at
+most 20 attachments; all attachments and other fields together must fit within
+the 32 MiB request limit. No shared attachment volume is required.
+
+The upstream extension saves decoded incoming attachments below
 `/tmp/thunderbird-mcp/<message-id>/`; it does not currently accept a custom
 save directory.
 

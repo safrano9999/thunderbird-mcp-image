@@ -17,6 +17,7 @@ LABEL org.opencontainers.image.title="Thunderbird MCP" \
 RUN add-pkg nodejs npm \
     && npm install --global --omit=dev "supergateway@${SUPERGATEWAY_VERSION}" \
     && npm cache clean --force \
+    && node -e 'const fs = require("fs"); for (const mode of ["Stateful", "Stateless"]) { const file = `/usr/local/lib/node_modules/supergateway/dist/gateways/stdioTo${mode}StreamableHttp.js`; const source = fs.readFileSync(file, "utf8"); const original = "app.use(express.json());"; if (source.split(original).length !== 2) throw new Error(`Unexpected Supergateway parser in ${file}`); fs.writeFileSync(file, source.replace(original, "app.use(express.json({ limit: 32 * 1024 * 1024 }));")); }' \
     && mkdir -p \
         /exchange \
         /opt/thunderbird-mcp \
@@ -32,7 +33,7 @@ RUN chmod 0755 \
         /etc/services.d/thunderbird-mcp/run \
         /etc/services.d/thunderbird-mcp/is_ready \
     && printf '%s  %s\n' \
-        '6b7fa61c0b590dd559a6e2ebfc863c811d90b790e419e08eadf8d8b69d1cd32c' \
+        '035398212df22cbfeb3c7b5639f05069af95f8626dcc5c786f0003ead9e35985' \
         '/opt/thunderbird-mcp/mcp-bridge.cjs' \
         | sha256sum -c - \
     && printf '%s  %s\n' \
