@@ -1,9 +1,10 @@
 # Thunderbird MCP container
 
 Private combined image based on `jlesage/thunderbird:v26.08.1`. It contains
-Thunderbird MCP `v0.7.4`, its Node bridge, and Supergateway `3.4.3`.
+Thunderbird MCP `v0.7.4` with the large-attachment Base64 validation fix
+(package `0.7.4.1`), its Node bridge, and Supergateway `3.4.3`.
 
-Image: `ghcr.io/safrano9999/thunderbird-mcp-alpine:v0.7.4`
+Image: `ghcr.io/safrano9999/thunderbird-mcp-alpine:latest`
 
 Endpoints:
 

@@ -50,7 +50,7 @@ jobs:
           image=ghcr.io/safrano9999/thunderbird-mcp-alpine
           {
             echo "image=$image"
-            echo "version=v0.7.4"
+            echo "version=v0.7.4.1"
             echo "tags<<EOF"
             echo "$image:v0.7.4"
             [ "$PUSH_LATEST" != true ] || echo "$image:latest"
@@ -98,7 +98,7 @@ jobs:
               035398212df22cbfeb3c7b5639f05069af95f8626dcc5c786f0003ead9e35985 \
               /opt/thunderbird-mcp/mcp-bridge.cjs | sha256sum -c -
             printf "%s  %s\n" \
-              8cbb6add24d24a7268d88224164ddd876979f51789c9df4756e3b20043486e6f \
+              ef755cf2a11eea77887fbbf7af42b124ced3127adf5d3af95e94cd2902d2f1e6 \
               /usr/lib/thunderbird/distribution/extensions/thunderbird-mcp@tkasperczyk.dev.xpi \
               | sha256sum -c -
           '

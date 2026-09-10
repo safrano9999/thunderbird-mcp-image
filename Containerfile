@@ -4,7 +4,7 @@ ARG THUNDERBIRD_IMAGE=docker.io/jlesage/thunderbird@sha256:7afa598a6d0c593439138
 
 FROM ${THUNDERBIRD_IMAGE}
 
-ARG THUNDERBIRD_MCP_VERSION=0.7.4
+ARG THUNDERBIRD_MCP_VERSION=0.7.4.1
 ARG SUPERGATEWAY_VERSION=3.4.3
 
 LABEL org.opencontainers.image.title="Thunderbird MCP" \
@@ -37,7 +37,7 @@ RUN chmod 0755 \
         '/opt/thunderbird-mcp/mcp-bridge.cjs' \
         | sha256sum -c - \
     && printf '%s  %s\n' \
-        '8cbb6add24d24a7268d88224164ddd876979f51789c9df4756e3b20043486e6f' \
+        'ef755cf2a11eea77887fbbf7af42b124ced3127adf5d3af95e94cd2902d2f1e6' \
         '/usr/lib/thunderbird/distribution/extensions/thunderbird-mcp@tkasperczyk.dev.xpi' \
         | sha256sum -c -
 
