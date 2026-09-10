@@ -52,7 +52,7 @@ jobs:
             echo "image=$image"
             echo "version=v0.7.4.1"
             echo "tags<<EOF"
-            echo "$image:v0.7.4"
+            echo "$image:v0.7.4.1"
             [ "$PUSH_LATEST" != true ] || echo "$image:latest"
             echo "EOF"
           } >> "$GITHUB_OUTPUT"
