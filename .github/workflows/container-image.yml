@@ -5,6 +5,10 @@ run-name: ${{ inputs.monitor_id != '' && format('{0} [monitor:{1}:{2}]', github.
 on:
   workflow_dispatch:
     inputs:
+      image_tag:
+        description: Candidate image tag; blank uses the extension version
+        type: string
+        default: ""
       push_latest:
         description: "Also publish :latest"
         required: true
@@ -44,15 +48,18 @@ jobs:
         id: image
         shell: bash
         env:
+          IMAGE_TAG: ${{ inputs.image_tag }}
           PUSH_LATEST: ${{ inputs.push_latest }}
         run: |
           set -euo pipefail
           image=ghcr.io/safrano9999/thunderbird-mcp-alpine
+          version="${IMAGE_TAG:-v0.7.4.1}"
+          [[ "$version" =~ ^[A-Za-z0-9_.-]+$ ]]
           {
             echo "image=$image"
-            echo "version=v0.7.4.1"
+            echo "version=$version"
             echo "tags<<EOF"
-            echo "$image:v0.7.4.1"
+            echo "$image:$version"
             [ "$PUSH_LATEST" != true ] || echo "$image:latest"
             echo "EOF"
           } >> "$GITHUB_OUTPUT"
@@ -68,7 +75,7 @@ jobs:
         uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7.3.0
         with:
           context: .
-          file: ./Containerfile
+          file: .github/scripts/Containerfile
           platforms: linux/amd64
           pull: true
           no-cache: true
@@ -76,6 +83,7 @@ jobs:
           push: false
           tags: ${{ steps.image.outputs.tags }}
           labels: |
+            io.safrano9999.build.commit=${{ github.sha }}
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
             org.opencontainers.image.version=${{ steps.image.outputs.version }}
@@ -130,22 +138,17 @@ jobs:
         if: always()
         run: docker rm --force thunderbird-mcp-test 2>/dev/null || true
 
-      - name: Restore private repository visibility
-        if: always()
+      - name: Verify private repository visibility
         env:
-          GH_TOKEN: ${{ secrets.GH_RELEASE_TOKEN }}
-        run: |
-          set -euo pipefail
-          gh api --method PATCH "repos/$GITHUB_REPOSITORY" \
-            --field visibility=private >/dev/null
-          test "$(gh api "repos/$GITHUB_REPOSITORY" --jq .visibility)" = private
+          GH_TOKEN: ${{ github.token }}
+        run: test "$(gh api "repos/$GITHUB_REPOSITORY" --jq .visibility)" = private
 
       - name: Log in to private GHCR
         uses: docker/login-action@af1e73f918a031802d376d3c8bbc3fe56130a9b0 # v4.4.0
         with:
           registry: ghcr.io
-          username: ${{ secrets.GHCR_USERNAME }}
-          password: ${{ secrets.GHCR_TOKEN }}
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
 
       - name: Publish tested image to private GHCR
         shell: bash
