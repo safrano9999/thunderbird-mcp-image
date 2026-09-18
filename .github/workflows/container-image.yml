@@ -126,6 +126,8 @@ jobs:
             THUNDERBIRD_MCP_COMMIT=${{ steps.mcp.outputs.commit }}
           labels: |
             io.safrano9999.build.commit=${{ github.sha }}
+            io.safrano9999.build.source=4c119f517d9434329056a29891d20745b925c475
+            io.safrano9999.build.inputs=fc0e4606c3b29efa90779d0ca660b50a7ffbab5da14e7445adb6c0b8b573de34
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
             org.opencontainers.image.version=${{ steps.image.outputs.version }}
