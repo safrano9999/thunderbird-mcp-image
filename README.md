@@ -1,8 +1,23 @@
 # Thunderbird MCP container
 
-Private combined image based on `jlesage/thunderbird:v26.08.1`. It contains
-Thunderbird MCP `v0.7.4` with the large-attachment Base64 validation fix
-(package `0.7.4.1`), its Node bridge, and Supergateway `3.4.3`.
+Private combined image based on `jlesage/thunderbird:v26.08.2` with Supergateway
+`3.4.3`. The MCP extension and bridge are built from
+[safrano9999/thunderbird-mcp-upstream](https://github.com/safrano9999/thunderbird-mcp-upstream).
+
+Each GitHub Actions image build checks out the fork's latest `main` once,
+runs its tests, and packages the extension from that exact commit. No MCP
+binaries or bridge copies are maintained in this image repository.
+`/opt/thunderbird-mcp/source.json`, the MCP revision image label and
+`SHA256SUMS` record the source commit and installed artifacts. The default
+version tag is `v<extension-version>-safrano-<commit-prefix>`; `:latest`
+remains the deployment tag. The container enables
+`THUNDERBIRD_MCP_INLINE_ATTACHMENTS_ONLY=true`.
+
+The canonical recipe and workflow live in
+`SCRIPTS/githubactions/thunderbird-mcp/`. Both Containerfile copies are
+generated from that recipe. The workflow creates `build/mcp/` on the GitHub
+runner before the image build. MCP source patches belong in the fork;
+Supergateway's 32 MiB HTTP adapter configuration remains in this image.
 
 Image: `ghcr.io/safrano9999/thunderbird-mcp-alpine:latest`
 
@@ -24,9 +39,10 @@ extension. Each attachment may contain at most 25 MiB of encoded Base64, with at
 most 20 attachments; all attachments and other fields together must fit within
 the 32 MiB request limit. No shared attachment volume is required.
 
-The upstream extension saves decoded incoming attachments below
+The extension saves decoded incoming attachments below
 `/tmp/thunderbird-mcp/<message-id>/`; it does not currently accept a custom
-save directory.
+save directory. Returned paths are explicitly marked as Thunderbird-server-local;
+they are not readable in a separate agent container without a shared filesystem.
 
 Run `./setup.sh` to configure and pull the private GHCR image. Container builds
 and pushes are performed exclusively by GitHub Actions. The script prints the

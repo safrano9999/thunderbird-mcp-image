@@ -44,16 +44,55 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
+      - name: Check out latest MCP fork
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: safrano9999/thunderbird-mcp-upstream
+          ref: main
+          fetch-depth: 1
+          persist-credentials: false
+          path: build/source
+
+      - name: Set up Node.js for fork tests and packaging
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+
+      - name: Test and package the resolved fork
+        id: mcp
+        shell: bash
+        run: |
+          set -euo pipefail
+          commit="$(git -C build/source rev-parse HEAD)"
+          version="$(node -p 'require("./build/source/package.json").version')"
+          [[ "$commit" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$version" =~ ^[0-9]+(\.[0-9]+){1,3}$ ]]
+          (
+            cd build/source
+            npm test
+            bash scripts/build.sh
+          )
+          mkdir -p build/mcp
+          cp build/source/mcp-bridge.cjs build/mcp/
+          cp build/source/dist/thunderbird-mcp.xpi build/mcp/
+          printf '{"repository":"safrano9999/thunderbird-mcp-upstream","commit":"%s","version":"%s"}\n' \
+            "$commit" "$version" > build/mcp/source.json
+          (cd build/mcp && sha256sum mcp-bridge.cjs thunderbird-mcp.xpi source.json > SHA256SUMS)
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "default_tag=v$version-safrano-${commit:0:12}" >> "$GITHUB_OUTPUT"
+
       - name: Resolve image tags
         id: image
         shell: bash
         env:
           IMAGE_TAG: ${{ inputs.image_tag }}
           PUSH_LATEST: ${{ inputs.push_latest }}
+          DEFAULT_TAG: ${{ steps.mcp.outputs.default_tag }}
         run: |
           set -euo pipefail
           image=ghcr.io/safrano9999/thunderbird-mcp-alpine
-          version="${IMAGE_TAG:-v0.7.4.1}"
+          version="${IMAGE_TAG:-$DEFAULT_TAG}"
           [[ "$version" =~ ^[A-Za-z0-9_.-]+$ ]]
           {
             echo "image=$image"
@@ -82,6 +121,9 @@ jobs:
           load: true
           push: false
           tags: ${{ steps.image.outputs.tags }}
+          build-args: |
+            THUNDERBIRD_MCP_VERSION=${{ steps.mcp.outputs.version }}
+            THUNDERBIRD_MCP_COMMIT=${{ steps.mcp.outputs.commit }}
           labels: |
             io.safrano9999.build.commit=${{ github.sha }}
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
@@ -89,11 +131,14 @@ jobs:
             org.opencontainers.image.version=${{ steps.image.outputs.version }}
 
       - name: Test published image contents
+        env:
+          EXPECTED_MCP_COMMIT: ${{ steps.mcp.outputs.commit }}
+          EXPECTED_MCP_VERSION: ${{ steps.mcp.outputs.version }}
         shell: bash
         run: |
           set -euo pipefail
           image="${{ steps.image.outputs.image }}:${{ steps.image.outputs.version }}"
-          docker run --rm --entrypoint /bin/sh "$image" -c '
+          docker run --rm -i --env EXPECTED_MCP_COMMIT --env EXPECTED_MCP_VERSION --entrypoint /bin/sh "$image" -s <<'CHECK'
             set -eu
             test -x /opt/thunderbird-mcp/mcp-bridge.cjs
             test -x /etc/services.d/thunderbird-mcp/run
@@ -102,14 +147,12 @@ jobs:
             test -f /usr/lib/thunderbird/distribution/policies.json
             test "$(node --version | cut -c1)" = v
             command -v supergateway >/dev/null
-            printf "%s  %s\n" \
-              035398212df22cbfeb3c7b5639f05069af95f8626dcc5c786f0003ead9e35985 \
-              /opt/thunderbird-mcp/mcp-bridge.cjs | sha256sum -c -
-            printf "%s  %s\n" \
-              ef755cf2a11eea77887fbbf7af42b124ced3127adf5d3af95e94cd2902d2f1e6 \
-              /usr/lib/thunderbird/distribution/extensions/thunderbird-mcp@tkasperczyk.dev.xpi \
-              | sha256sum -c -
-          '
+            cd /opt/thunderbird-mcp
+            sha256sum -c SHA256SUMS
+            node -e "const m = require('./mcp-bridge.cjs'); if (!m.inlineOnlyAttachmentsEnabled()) process.exit(1);"
+            test "$(node -p 'require("./source.json").commit')" = "$EXPECTED_MCP_COMMIT"
+            test "$(node -p 'require("./source.json").version')" = "$EXPECTED_MCP_VERSION"
+          CHECK
 
       - name: Test running web and MCP services
         shell: bash

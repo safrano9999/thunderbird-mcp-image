@@ -4,4 +4,6 @@
 *.container
 docker-compose.yml
 thunderbird-mcp-compose.yml
-
+build/source
+build/source/**
+**/.git
