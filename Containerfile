@@ -9,9 +9,9 @@ ARG SUPERGATEWAY_VERSION=3.4.3
 ENV THUNDERBIRD_MCP_INLINE_ATTACHMENTS_ONLY=true
 
 LABEL org.opencontainers.image.title="Thunderbird MCP" \
-      org.opencontainers.image.source="https://github.com/safrano9999/thunderbird-mcp" \
+      org.opencontainers.image.source="https://github.com/safrano9999/thunderbird-mcp-image" \
       org.opencontainers.image.version="${THUNDERBIRD_MCP_VERSION}" \
-      io.safrano9999.mcp.source="https://github.com/safrano9999/thunderbird-mcp-upstream" \
+      io.safrano9999.mcp.source="https://github.com/safrano9999/thunderbird-mcp" \
       io.safrano9999.mcp.revision="${THUNDERBIRD_MCP_COMMIT}"
 
 RUN add-pkg nodejs npm \

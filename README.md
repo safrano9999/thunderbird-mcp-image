@@ -2,7 +2,7 @@
 
 Private combined image based on `jlesage/thunderbird:v26.08.2` with Supergateway
 `3.4.3`. The MCP extension and bridge are built from
-[safrano9999/thunderbird-mcp-upstream](https://github.com/safrano9999/thunderbird-mcp-upstream).
+[safrano9999/thunderbird-mcp](https://github.com/safrano9999/thunderbird-mcp).
 
 Each GitHub Actions image build checks out the fork's latest `main` once,
 runs its tests, and packages the extension from that exact commit. No MCP
@@ -14,7 +14,7 @@ remains the deployment tag. The container enables
 `THUNDERBIRD_MCP_INLINE_ATTACHMENTS_ONLY=true`.
 
 The canonical recipe and workflow live in
-`SCRIPTS/githubactions/thunderbird-mcp/`. Both Containerfile copies are
+`SCRIPTS/githubactions/thunderbird-mcp-image/`. Both Containerfile copies are
 generated from that recipe. The workflow creates `build/mcp/` on the GitHub
 runner before the image build. MCP source patches belong in the fork;
 Supergateway's 32 MiB HTTP adapter configuration remains in this image.

@@ -47,7 +47,7 @@ jobs:
       - name: Check out latest MCP fork
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          repository: safrano9999/thunderbird-mcp-upstream
+          repository: safrano9999/thunderbird-mcp
           ref: main
           fetch-depth: 1
           persist-credentials: false
@@ -75,7 +75,7 @@ jobs:
           mkdir -p build/mcp
           cp build/source/mcp-bridge.cjs build/mcp/
           cp build/source/dist/thunderbird-mcp.xpi build/mcp/
-          printf '{"repository":"safrano9999/thunderbird-mcp-upstream","commit":"%s","version":"%s"}\n' \
+          printf '{"repository":"safrano9999/thunderbird-mcp","commit":"%s","version":"%s"}\n' \
             "$commit" "$version" > build/mcp/source.json
           (cd build/mcp && sha256sum mcp-bridge.cjs thunderbird-mcp.xpi source.json > SHA256SUMS)
           echo "commit=$commit" >> "$GITHUB_OUTPUT"

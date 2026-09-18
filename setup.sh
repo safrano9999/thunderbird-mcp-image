@@ -2,7 +2,7 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-REGISTRY_IMAGE="ghcr.io/safrano9999/thunderbird-mcp-alpine@sha256:299b2f8cede36029b071fc388fbabbdfcd9e8aa6143caf444e63336805c6167e"
+REGISTRY_IMAGE="ghcr.io/safrano9999/thunderbird-mcp-alpine:latest"
 NO_CONFIG=false
 
 usage() {
