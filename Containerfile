@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7
 # Source of truth: SCRIPTS/githubactions. Generated copies are overwritten.
-ARG THUNDERBIRD_IMAGE=docker.io/jlesage/thunderbird:v26.08.2@sha256:dfcd55a5a4b59d7623130fc16fe4fe8e2f3ede8fe3c8650b91af10c7780160ec
+ARG THUNDERBIRD_IMAGE=docker.io/jlesage/thunderbird:v26.09.1@sha256:44384545e56734339552071293269d3647a3017a2db173057f1647737c6c2d2f
 FROM ${THUNDERBIRD_IMAGE}
 
 ARG THUNDERBIRD_MCP_VERSION

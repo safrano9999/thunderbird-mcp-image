@@ -1,6 +1,6 @@
 # Thunderbird MCP container
 
-Private combined image based on `jlesage/thunderbird:v26.08.2` with Supergateway
+Private combined image based on `jlesage/thunderbird:v26.09.1` with Supergateway
 `3.4.3`. The MCP extension and bridge are built from
 [safrano9999/thunderbird-mcp](https://github.com/safrano9999/thunderbird-mcp).
 
