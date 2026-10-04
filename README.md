@@ -4,13 +4,16 @@ Private combined image based on `jlesage/thunderbird:v26.08.2` with Supergateway
 `3.4.3`. The MCP extension and bridge are built from
 [safrano9999/thunderbird-mcp](https://github.com/safrano9999/thunderbird-mcp).
 
-Each GitHub Actions image build checks out the fork's latest `main` once,
-runs its tests, and packages the extension from that exact commit. No MCP
+The Containerfile selects the fork and branch in one line:
+`ARG THUNDERBIRD_MCP_SOURCE=safrano9999/thunderbird-mcp@main`.
+Each GitHub Actions image build reads that setting, checks out the selected
+branch once, runs its tests, and packages the extension from that exact commit. No MCP
 binaries or bridge copies are maintained in this image repository.
 `/opt/thunderbird-mcp/source.json`, the MCP revision image label and
-`SHA256SUMS` record the source commit and installed artifacts. The default
-version tag is `v<extension-version>-safrano-<commit-prefix>`; `:latest`
-remains the deployment tag. The container enables
+`SHA256SUMS` record the source commit and installed artifacts. Image versions
+use `YYYY.M.N`: the UTC year/month and the next monthly number found across
+published image and repository tags. Existing versions cannot be overwritten;
+`:latest` remains the deployment alias. The container enables
 `THUNDERBIRD_MCP_INLINE_ATTACHMENTS_ONLY=true`.
 
 The canonical recipe and workflow live in

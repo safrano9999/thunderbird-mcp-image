@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       image_tag:
-        description: Candidate image tag; blank uses the extension version
+        description: Fixed YYYY.M.N version; blank selects the next monthly number
         type: string
         default: ""
       push_latest:
@@ -44,11 +44,21 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - name: Check out latest MCP fork
+      - name: Read MCP source from Containerfile
+        id: source
+        shell: bash
+        run: |
+          set -euo pipefail
+          mcp_source="$(sed -n 's/^ARG THUNDERBIRD_MCP_SOURCE=//p' .github/scripts/Containerfile)"
+          [[ "$mcp_source" =~ ^([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)@([A-Za-z0-9_./-]+)$ ]]
+          echo "repository=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
+          echo "ref=${BASH_REMATCH[2]}" >> "$GITHUB_OUTPUT"
+
+      - name: Check out configured MCP fork
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          repository: safrano9999/thunderbird-mcp
-          ref: main
+          repository: ${{ steps.source.outputs.repository }}
+          ref: ${{ steps.source.outputs.ref }}
           fetch-depth: 1
           persist-credentials: false
           path: build/source
@@ -61,6 +71,8 @@ jobs:
       - name: Test and package the resolved fork
         id: mcp
         shell: bash
+        env:
+          MCP_REPOSITORY: ${{ steps.source.outputs.repository }}
         run: |
           set -euo pipefail
           commit="$(git -C build/source rev-parse HEAD)"
@@ -75,12 +87,11 @@ jobs:
           mkdir -p build/mcp
           cp build/source/mcp-bridge.cjs build/mcp/
           cp build/source/dist/thunderbird-mcp.xpi build/mcp/
-          printf '{"repository":"safrano9999/thunderbird-mcp","commit":"%s","version":"%s"}\n' \
-            "$commit" "$version" > build/mcp/source.json
+          printf '{"repository":"%s","commit":"%s","version":"%s"}\n' \
+            "$MCP_REPOSITORY" "$commit" "$version" > build/mcp/source.json
           (cd build/mcp && sha256sum mcp-bridge.cjs thunderbird-mcp.xpi source.json > SHA256SUMS)
           echo "commit=$commit" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "default_tag=v$version-safrano-${commit:0:12}" >> "$GITHUB_OUTPUT"
 
       - name: Resolve image tags
         id: image
@@ -88,12 +99,24 @@ jobs:
         env:
           IMAGE_TAG: ${{ inputs.image_tag }}
           PUSH_LATEST: ${{ inputs.push_latest }}
-          DEFAULT_TAG: ${{ steps.mcp.outputs.default_tag }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           image=ghcr.io/safrano9999/thunderbird-mcp-alpine
-          version="${IMAGE_TAG:-$DEFAULT_TAG}"
-          [[ "$version" =~ ^[A-Za-z0-9_.-]+$ ]]
+          month="$(date -u +%Y.%-m)"
+          image_tags="$(gh api --paginate 'users/safrano9999/packages/container/thunderbird-mcp-alpine/versions?per_page=100' --jq '.[].metadata.container.tags[]')"
+          repo_tags="$(gh api --paginate 'repos/safrano9999/thunderbird-mcp-image/tags?per_page=100' --jq '.[].name')"
+          next="$(printf '%s\n%s\n' "$image_tags" "$repo_tags" | jq -Rsr --arg prefix "$month." \
+            '[split("\n")[] | select(startswith($prefix)) | ltrimstr($prefix) | select(test("^[1-9][0-9]*$")) | tonumber] | ((max // 0) + 1)')"
+          version="${IMAGE_TAG:-$month.$next}"
+          [[ "$version" =~ ^[0-9]{4}\.([1-9]|1[0-2])\.[1-9][0-9]*$ ]] || {
+            echo "Image version must use YYYY.M.N: $version" >&2
+            exit 1
+          }
+          if grep -Fxq -- "$version" <<< "$image_tags"$'\n'"$repo_tags"; then
+            echo "Refusing to overwrite existing version: $version" >&2
+            exit 1
+          fi
           {
             echo "image=$image"
             echo "version=$version"
@@ -126,6 +149,7 @@ jobs:
             THUNDERBIRD_MCP_COMMIT=${{ steps.mcp.outputs.commit }}
           labels: |
             io.safrano9999.build.commit=${{ github.sha }}
+            io.safrano9999.mcp.source=https://github.com/${{ steps.source.outputs.repository }}
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
             org.opencontainers.image.version=${{ steps.image.outputs.version }}
