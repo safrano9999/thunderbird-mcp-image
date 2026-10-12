@@ -201,6 +201,9 @@ jobs:
             exit 1
           fi
 
+      - name: Test current MCP protocol and custom body limit
+        run: docker exec -i thunderbird-mcp-test node --input-type=module < .github/scripts/mcp-smoke.mjs
+
       - name: Clean up test container
         if: always()
         run: docker rm --force thunderbird-mcp-test 2>/dev/null || true

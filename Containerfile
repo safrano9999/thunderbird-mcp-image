@@ -6,7 +6,7 @@ FROM ${THUNDERBIRD_IMAGE}
 ARG THUNDERBIRD_MCP_SOURCE=safrano9999/thunderbird-mcp@main
 ARG THUNDERBIRD_MCP_VERSION
 ARG THUNDERBIRD_MCP_COMMIT
-ARG SUPERGATEWAY_VERSION=3.4.3
+ARG SUPERGATEWAY_VERSION=4.1.0
 ENV THUNDERBIRD_MCP_INLINE_ATTACHMENTS_ONLY=true
 
 LABEL org.opencontainers.image.title="Thunderbird MCP" \
@@ -18,7 +18,7 @@ LABEL org.opencontainers.image.title="Thunderbird MCP" \
 RUN add-pkg nodejs npm \
     && npm install --global --omit=dev "supergateway@${SUPERGATEWAY_VERSION}" \
     && npm cache clean --force \
-    && node -e 'const fs = require("fs"); for (const mode of ["Stateful", "Stateless"]) { const file = `/usr/local/lib/node_modules/supergateway/dist/gateways/stdioTo${mode}StreamableHttp.js`; const source = fs.readFileSync(file, "utf8"); const original = "app.use(express.json());"; if (source.split(original).length !== 2) throw new Error(`Unexpected Supergateway parser in ${file}`); fs.writeFileSync(file, source.replace(original, "app.use(express.json({ limit: 32 * 1024 * 1024 }));")); }'
+    && node -e 'const fs = require("fs"); for (const mode of ["Stateful", "Stateless"]) { const file = `/usr/local/lib/node_modules/supergateway/dist/gateways/stdioTo${mode}StreamableHttp.js`; const source = fs.readFileSync(file, "utf8"); const original = "express.json({ limit: " + String.fromCharCode(39) + "4mb" + String.fromCharCode(39) + " })"; if (source.split(original).length !== 2) throw new Error(`Unexpected Supergateway parser in ${file}`); fs.writeFileSync(file, source.replace(original, "express.json({ limit: 32 * 1024 * 1024 })")); }'
 
 # Prepared and verified from the fork by GitHub Actions.
 COPY build/mcp/ /opt/thunderbird-mcp/
