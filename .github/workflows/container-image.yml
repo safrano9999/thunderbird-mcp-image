@@ -113,9 +113,16 @@ jobs:
             echo "Image version must use YYYY.M.N: $version" >&2
             exit 1
           }
-          if grep -Fxq -- "$version" <<< "$image_tags"$'\n'"$repo_tags"; then
+          if grep -Fxq -- "$version" <<< "$image_tags"; then
             echo "Refusing to overwrite existing version: $version" >&2
             exit 1
+          fi
+          if grep -Fxq -- "$version" <<< "$repo_tags"; then
+            release_commit="$(gh api "repos/$GITHUB_REPOSITORY/commits/$version" --jq .sha)"
+            if [ "$release_commit" != "$GITHUB_SHA" ]; then
+              echo "Release tag points to a different commit: $version" >&2
+              exit 1
+            fi
           fi
           {
             echo "image=$image"
