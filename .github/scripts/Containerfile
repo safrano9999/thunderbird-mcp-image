@@ -21,7 +21,8 @@ LABEL io.safrano9999.nodejs.version="26.12.1" \
       io.safrano9999.mcp.revision="${THUNDERBIRD_MCP_COMMIT}"
 
 RUN --mount=type=bind,from=node-release,source=/node.tar.xz,target=/tmp/node.tar.xz \
-    add-pkg libatomic libstdc++ tar xz \
+    apk add --no-cache --upgrade 'ca-certificates>=20261020-r0' 'ca-certificates-bundle>=20261020-r0' \
+    && add-pkg libatomic libstdc++ tar xz \
     && tar --extract --xz --file=/tmp/node.tar.xz --directory=/usr/local \
          --strip-components=1 --no-same-owner \
     && ln -s /usr/local/bin/node /usr/bin/node \
