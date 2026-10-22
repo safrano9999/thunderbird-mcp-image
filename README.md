@@ -51,3 +51,13 @@ Run `./setup.sh` to configure and pull the private GHCR image. Container builds
 and pushes are performed exclusively by GitHub Actions. The script prints the
 Quadlet link command but does not install or start the user service
 automatically.
+
+### Node.js runtime
+
+Node.js **26.12.1** is installed from the official Linux x64 musl binary
+archive, pinned by SHA-256, into the existing Thunderbird Alpine image.
+The archive is mounted only at build time. `/usr/bin` compatibility links
+preserve the service scripts. GitHub Actions verifies the exact version,
+absence of Alpine Node packages, and the existing GUI/MCP behavior.
+Supergateway 4.1.0, the 32 MiB parser patch and Thunderbird settings remain
+unchanged.

@@ -66,7 +66,7 @@ jobs:
       - name: Set up Node.js for fork tests and packaging
         uses: actions/setup-node@v6
         with:
-          node-version: '24'
+          node-version: '26.12.1'
 
       - name: Test and package the resolved fork
         id: mcp
@@ -176,7 +176,14 @@ jobs:
             test -f /etc/services.d/app/thunderbird-mcp.dep
             test -f /usr/lib/thunderbird/distribution/extensions/thunderbird-mcp@tkasperczyk.dev.xpi
             test -f /usr/lib/thunderbird/distribution/policies.json
-            test "$(node --version | cut -c1)" = v
+            test "$(node --version)" = "v26.12.1"
+            test "$(/usr/bin/node --version)" = "v26.12.1"
+            npm --version
+            npx --version
+            if apk info -e nodejs || apk info -e nodejs-current; then
+              echo "Unexpected Alpine Node.js package in runtime image" >&2
+              exit 1
+            fi
             command -v supergateway >/dev/null
             cd /opt/thunderbird-mcp
             sha256sum -c SHA256SUMS
