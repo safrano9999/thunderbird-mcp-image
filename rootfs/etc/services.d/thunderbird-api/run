@@ -1,0 +1,6 @@
+#!/bin/sh
+
+set -eu
+
+export THUNDERBIRD_MCP_CONNECTION_FILE=/tmp/thunderbird-mcp/connection.json
+exec node /opt/thunderbird-mcp/rest-bridge.cjs

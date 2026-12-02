@@ -1,6 +1,6 @@
 # Thunderbird MCP container
 
-Private combined image based on `jlesage/thunderbird:v26.08.2` with Supergateway
+Private combined image based on `jlesage/thunderbird:v26.11.2` with Supergateway
 `4.1.0`. The MCP extension and bridge are built from
 [safrano9999/thunderbird-mcp](https://github.com/safrano9999/thunderbird-mcp).
 
@@ -29,6 +29,12 @@ Endpoints:
 - Thunderbird web UI: `http://127.0.0.1:11120`
 - MCP Streamable HTTP: `http://127.0.0.1:11121/mcp`
 - MCP health check: `http://127.0.0.1:11121/healthz`
+- Internal native scan API (Podman network only): `http://thunderbird-mcp:8089/api`
+
+The scan API is intentionally not published through Caddy. VMAP and other
+sibling containers call `GET /api/scan/status` and `POST /api/scan` over the
+shared Podman network; the bridge forwards to Thunderbird's rotating local
+extension listener and returns the actual `lastScanAt` timestamp.
 
 `/config` is the required persistent Thunderbird profile. Outgoing attachments
 for `saveDraft`, `sendMail`, `replyToMessage`, and `forwardMessage` must be inline

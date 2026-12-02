@@ -86,10 +86,11 @@ jobs:
           )
           mkdir -p build/mcp
           cp build/source/mcp-bridge.cjs build/mcp/
+          cp build/source/rest-bridge.cjs build/mcp/
           cp build/source/dist/thunderbird-mcp.xpi build/mcp/
           printf '{"repository":"%s","commit":"%s","version":"%s"}\n' \
             "$MCP_REPOSITORY" "$commit" "$version" > build/mcp/source.json
-          (cd build/mcp && sha256sum mcp-bridge.cjs thunderbird-mcp.xpi source.json > SHA256SUMS)
+          (cd build/mcp && sha256sum mcp-bridge.cjs rest-bridge.cjs thunderbird-mcp.xpi source.json > SHA256SUMS)
           echo "commit=$commit" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
@@ -172,7 +173,10 @@ jobs:
           docker run --rm -i --env EXPECTED_MCP_COMMIT --env EXPECTED_MCP_VERSION --entrypoint /bin/sh "$image" -s <<'CHECK'
             set -eu
             test -x /opt/thunderbird-mcp/mcp-bridge.cjs
+            test -x /opt/thunderbird-mcp/rest-bridge.cjs
             test -x /etc/services.d/thunderbird-mcp/run
+            test -x /etc/services.d/thunderbird-api/run
+            test -x /etc/services.d/thunderbird-api/is_ready
             test -f /etc/services.d/app/thunderbird-mcp.dep
             test -f /usr/lib/thunderbird/distribution/extensions/thunderbird-mcp@tkasperczyk.dev.xpi
             test -f /usr/lib/thunderbird/distribution/policies.json
@@ -200,11 +204,13 @@ jobs:
           docker run --detach --name thunderbird-mcp-test \
             --publish 127.0.0.1:11120:5800 \
             --publish 127.0.0.1:11121:8000 \
+            --publish 127.0.0.1:11122:8089 \
             "$image"
           ready=false
           for attempt in $(seq 1 60); do
             if curl --fail --silent http://127.0.0.1:11121/healthz | grep -qx ok \
-              && curl --fail --silent --output /dev/null http://127.0.0.1:11120/; then
+              && curl --fail --silent --output /dev/null http://127.0.0.1:11120/ \
+              && curl --fail --silent --output /dev/null http://127.0.0.1:11122/api/scan/status; then
               ready=true
               break
             fi

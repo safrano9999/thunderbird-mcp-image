@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7
 # Source of truth: SCRIPTS/githubactions. Generated copies are overwritten.
-ARG THUNDERBIRD_IMAGE=docker.io/jlesage/thunderbird:v26.09.1
+ARG THUNDERBIRD_IMAGE=docker.io/jlesage/thunderbird:v26.11.2
 FROM scratch AS node-release
 ADD --checksum=sha256:4fd7c15fdc930ea48cf144bb302ce30a76c81920e36473d087720d0810efe1cd \
     https://nodejs.org/dist/v26.12.1/node-v26.12.1-linux-x64-musl.tar.xz /node.tar.xz
@@ -39,7 +39,8 @@ COPY rootfs/ /
 RUN cd /opt/thunderbird-mcp && sha256sum -c SHA256SUMS \
     && mkdir -p /exchange /usr/lib/thunderbird/distribution/extensions \
     && ln -s /opt/thunderbird-mcp/thunderbird-mcp.xpi /usr/lib/thunderbird/distribution/extensions/thunderbird-mcp@tkasperczyk.dev.xpi \
-    && chmod 0755 mcp-bridge.cjs /etc/cont-init.d/55-thunderbird-mcp.sh \
-        /etc/services.d/thunderbird-mcp/run /etc/services.d/thunderbird-mcp/is_ready
+    && chmod 0755 mcp-bridge.cjs rest-bridge.cjs /etc/cont-init.d/55-thunderbird-mcp.sh \
+        /etc/services.d/thunderbird-mcp/run /etc/services.d/thunderbird-mcp/is_ready \
+        /etc/services.d/thunderbird-api/run /etc/services.d/thunderbird-api/is_ready
 
-EXPOSE 5800 8000
+EXPOSE 5800 8000 8089

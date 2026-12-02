@@ -6,3 +6,6 @@ THUNDERBIRD_PORT=5800
 #required: Thunderbird MCP internal port
 THUNDERBIRD_MCP_PORT=8000
 
+#fixed: Internal native Thunderbird scan API; keep inside the Podman network
+THUNDERBIRD_API_PORT=8089
+
