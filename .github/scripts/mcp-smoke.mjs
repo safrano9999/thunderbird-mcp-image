@@ -51,7 +51,7 @@ const initialized = await rpc(1, 'initialize', {
   clientInfo: { name: 'thunderbird-image-smoke', version: '1.0.0' },
 });
 assert(!initialized.error, JSON.stringify(initialized.error));
-assert(initialized.result.serverInfo);
+assert.match(initialized.result.serverInfo.icons[0].src, /^data:image\/png;base64,iVBOR/);
 assert.equal(initialized.result.protocolVersion, '2025-11-25');
 headers['MCP-Protocol-Version'] = initialized.result.protocolVersion;
 await rpc(undefined, 'notifications/initialized', {});
