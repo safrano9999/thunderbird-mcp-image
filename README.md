@@ -31,10 +31,15 @@ Endpoints:
 - MCP health check: `http://127.0.0.1:11121/healthz`
 - Internal native scan API (Podman network only): `http://thunderbird-mcp:8089/api`
 
-The scan API is intentionally not published through Caddy. VMAP and other
-sibling containers call `GET /api/scan/status` and `POST /api/scan` over the
-shared Podman network; the bridge forwards to Thunderbird's rotating local
-extension listener and returns the actual `lastScanAt` timestamp.
+The standalone Thunderbird Sync API extension serves this port. Set
+`THUNDERBIRD_API_TOKEN` in the private Thunderbird environment and use the same
+value as `VMAP_THUNDERBIRD_API_TOKEN` in VMAP. With a token, clients on the
+private network authenticate with a Bearer header. An empty token limits the
+listener to container loopback. Keep the port internal.
+
+`GET /api/scan/status` returns the persisted `lastSuccessfulSyncAt`.
+`POST /api/scan` with JSON starts an incoming account check. Poll the status
+until the attempt completes. Failed attempts retain the previous successful time.
 
 `/config` is the required persistent Thunderbird profile. Outgoing attachments
 for `saveDraft`, `sendMail`, `replyToMessage`, and `forwardMessage` must be inline
