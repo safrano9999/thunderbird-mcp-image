@@ -63,6 +63,14 @@ jobs:
           persist-credentials: false
           path: build/source
 
+      - name: Check out standalone sync extension
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: safrano9999/thunderbird-sync-api
+          ref: ee23409aa15bb731a37de820316905d8f538ff62
+          persist-credentials: false
+          path: build/sync
+
       - name: Set up Node.js for fork tests and packaging
         uses: actions/setup-node@v6
         with:
@@ -86,11 +94,12 @@ jobs:
           )
           mkdir -p build/mcp
           cp build/source/mcp-bridge.cjs build/mcp/
-          cp build/source/rest-bridge.cjs build/mcp/
+          build/sync/package.sh
+          cp build/sync/thunderbird-sync-api.xpi build/source/package.json build/mcp/
           cp build/source/dist/thunderbird-mcp.xpi build/mcp/
           printf '{"repository":"%s","commit":"%s","version":"%s"}\n' \
             "$MCP_REPOSITORY" "$commit" "$version" > build/mcp/source.json
-          (cd build/mcp && sha256sum mcp-bridge.cjs rest-bridge.cjs thunderbird-mcp.xpi source.json > SHA256SUMS)
+          (cd build/mcp && sha256sum mcp-bridge.cjs package.json thunderbird-sync-api.xpi thunderbird-mcp.xpi source.json > SHA256SUMS)
           echo "commit=$commit" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
@@ -173,10 +182,8 @@ jobs:
           docker run --rm -i --env EXPECTED_MCP_COMMIT --env EXPECTED_MCP_VERSION --entrypoint /bin/sh "$image" -s <<'CHECK'
             set -eu
             test -x /opt/thunderbird-mcp/mcp-bridge.cjs
-            test -x /opt/thunderbird-mcp/rest-bridge.cjs
+            test -f /usr/lib/thunderbird/distribution/extensions/thunderbird-sync-api@safrano9999.xpi
             test -x /etc/services.d/thunderbird-mcp/run
-            test -x /etc/services.d/thunderbird-api/run
-            test -x /etc/services.d/thunderbird-api/is_ready
             test -f /etc/services.d/app/thunderbird-mcp.dep
             test -f /usr/lib/thunderbird/distribution/extensions/thunderbird-mcp@tkasperczyk.dev.xpi
             test -f /usr/lib/thunderbird/distribution/policies.json
@@ -191,7 +198,7 @@ jobs:
             command -v supergateway >/dev/null
             cd /opt/thunderbird-mcp
             sha256sum -c SHA256SUMS
-            node -e "const m = require('./mcp-bridge.cjs'); if (!m.inlineOnlyAttachmentsEnabled()) process.exit(1);"
+            THUNDERBIRD_MCP_NO_AUTOSTART=1 node -e "if (!require('./mcp-bridge.cjs').readBridgeConfig(process.env).inlineOnly) process.exit(1);"
             test "$(node -p 'require("./source.json").commit')" = "$EXPECTED_MCP_COMMIT"
             test "$(node -p 'require("./source.json").version')" = "$EXPECTED_MCP_VERSION"
           CHECK
@@ -204,13 +211,12 @@ jobs:
           docker run --detach --name thunderbird-mcp-test \
             --publish 127.0.0.1:11120:5800 \
             --publish 127.0.0.1:11121:8000 \
-            --publish 127.0.0.1:11122:8089 \
             "$image"
           ready=false
           for attempt in $(seq 1 60); do
             if curl --fail --silent http://127.0.0.1:11121/healthz | grep -qx ok \
               && curl --fail --silent --output /dev/null http://127.0.0.1:11120/ \
-              && curl --fail --silent --output /dev/null http://127.0.0.1:11122/api/scan/status; then
+              && docker exec thunderbird-mcp-test node -e "fetch('http://127.0.0.1:8089/api/scan/status').then(async r => { if (!r.ok || (await r.json()).status !== 'idle') process.exit(1) })"; then
               ready=true
               break
             fi

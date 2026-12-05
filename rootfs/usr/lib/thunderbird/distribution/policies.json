@@ -5,8 +5,12 @@
         "installation_mode": "force_installed",
         "install_url": "file:///usr/lib/thunderbird/distribution/extensions/thunderbird-mcp@tkasperczyk.dev.xpi",
         "updates_disabled": true
+      },
+      "thunderbird-sync-api@safrano9999": {
+        "installation_mode": "force_installed",
+        "install_url": "file:///usr/lib/thunderbird/distribution/extensions/thunderbird-sync-api@safrano9999.xpi",
+        "updates_disabled": true
       }
     }
   }
 }
-
