@@ -21,13 +21,13 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
+END OF TERMS AND CONDITIONS
+
 ---
 
 Note: The file `extension/httpd.sys.mjs` is derived from Mozilla's httpd.js
 and is licensed under the Mozilla Public License 2.0 (MPL-2.0).
 See: https://mozilla.org/MPL/2.0/
-
-END OF TERMS AND CONDITIONS
 
     _______   _______  ___   _  ______  ___  ___  ___  ___ 
   / __/ _ | / __/ _ \/ _ | / |/ / __ \/ _ \/ _ \/ _ \/ _ \
