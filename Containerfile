@@ -7,7 +7,7 @@ ADD --checksum=sha256:4fd7c15fdc930ea48cf144bb302ce30a76c81920e36473d087720d0810
 
 FROM ${THUNDERBIRD_IMAGE}
 
-ARG THUNDERBIRD_MCP_SOURCE=safrano9999/thunderbird-mcp@db3ec60cc89a56bb5c7fc378536a98aea27b4b8f
+ARG THUNDERBIRD_MCP_SOURCE=safrano9999/thunderbird-mcp@674395b6a430b9c5e10d3761fd2049b2e78fd24e
 ARG THUNDERBIRD_MCP_VERSION
 ARG THUNDERBIRD_MCP_COMMIT
 ARG SUPERGATEWAY_VERSION=4.1.0
@@ -35,6 +35,12 @@ RUN --mount=type=bind,from=node-release,source=/node.tar.xz,target=/tmp/node.tar
 
 # Prepared and verified from the fork by GitHub Actions.
 COPY build/mcp/ /opt/thunderbird-mcp/
+ENV THUNDERBIRD_MCP_PDF_PYTHON=/opt/mail-export/bin/python
+RUN apk add --no-cache python3 py3-pip \
+    && python3 -m venv --without-pip /opt/mail-export \
+    && pip --python /opt/mail-export install --no-cache-dir --only-binary=:all: -r /opt/thunderbird-mcp/scripts/pdf-requirements.txt \
+    && printf 'Subject: Smoke\n\nHello\n' | "$THUNDERBIRD_MCP_PDF_PYTHON" -I /opt/thunderbird-mcp/scripts/message_pdf.py default >/tmp/mail.pdf \
+    && test -s /tmp/mail.pdf && rm /tmp/mail.pdf
 COPY rootfs/ /
 RUN cd /opt/thunderbird-mcp && sha256sum -c SHA256SUMS \
     && mkdir -p /exchange /usr/lib/thunderbird/distribution/extensions \

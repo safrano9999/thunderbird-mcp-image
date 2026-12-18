@@ -94,12 +94,14 @@ jobs:
           )
           mkdir -p build/mcp
           cp build/source/mcp-bridge.cjs build/mcp/
+          mkdir -p build/mcp/scripts
+          cp build/source/scripts/{message_pdf.py,pdf-requirements.txt} build/mcp/scripts/
           build/sync/package.sh
           cp build/sync/thunderbird-sync-api.xpi build/source/package.json build/mcp/
           cp build/source/dist/thunderbird-mcp.xpi build/mcp/
           printf '{"repository":"%s","commit":"%s","version":"%s"}\n' \
             "$MCP_REPOSITORY" "$commit" "$version" > build/mcp/source.json
-          (cd build/mcp && sha256sum mcp-bridge.cjs package.json thunderbird-sync-api.xpi thunderbird-mcp.xpi source.json > SHA256SUMS)
+          (cd build/mcp && sha256sum scripts/* mcp-bridge.cjs package.json thunderbird-sync-api.xpi thunderbird-mcp.xpi source.json > SHA256SUMS)
           echo "commit=$commit" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
