@@ -236,19 +236,24 @@ jobs:
         if: always()
         run: docker rm --force thunderbird-mcp-test 2>/dev/null || true
 
-      - name: Verify private repository visibility
+      - name: Verify public GHCR destination
         env:
           GH_TOKEN: ${{ github.token }}
-        run: test "$(gh api "repos/$GITHUB_REPOSITORY" --jq .visibility)" = private
+          IMAGE: ${{ steps.image.outputs.image }}
+        run: |
+          set -eu
+          test "$GITHUB_REPOSITORY" = safrano9999/thunderbird-mcp-image
+          test "$IMAGE" = ghcr.io/safrano9999/thunderbird-mcp-alpine
+          test "$(gh api users/safrano9999/packages/container/thunderbird-mcp-alpine --jq .visibility)" = public
 
-      - name: Log in to private GHCR
+      - name: Log in to GHCR
         uses: docker/login-action@af1e73f918a031802d376d3c8bbc3fe56130a9b0 # v4.4.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ github.token }}
 
-      - name: Publish tested image to private GHCR
+      - name: Publish tested image to GHCR
         shell: bash
         run: |
           set -euo pipefail
